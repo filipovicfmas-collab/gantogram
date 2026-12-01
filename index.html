@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f4e79">
+<title>Гантограм</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Гантограм">
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --mut:#667085; --acc:#1f4e79; --warn:#b54708; --ok:#067647; --line:#e4e7ec; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1218; --card:#181c24; --ink:#e6e9ef; --mut:#98a2b3; --acc:#7cb4ff; --warn:#f79009; --ok:#47cd89; --line:#2a303c; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:16px 18px; }
+  @media (prefers-color-scheme: dark) { header { background:#1f4e79; } }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; opacity:.85; font-size:14px; }
+  main { max-width:720px; margin:0 auto; padding:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button, .btn { font:inherit; border:0; border-radius:10px; padding:10px 14px; background:var(--acc); color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button, .btn { background:#2b6cb0; } }
+  button.sec { background:transparent; color:var(--acc); border:1px solid var(--line); }
+  input[type=file] { display:none; }
+  .tabs { display:flex; gap:6px; margin:4px 0 10px; overflow-x:auto; }
+  .tabs button { background:transparent; color:var(--mut); border:1px solid var(--line); padding:7px 12px; white-space:nowrap; }
+  .tabs button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .week-nav { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .week-nav b { font-size:17px; }
+  .task { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .task:first-child { border-top:0; }
+  .task input { width:20px; height:20px; margin-top:2px; flex:none; }
+  .task .id { font-weight:600; color:var(--acc); margin-right:4px; }
+  .task .meta { color:var(--mut); font-size:13px; margin-top:2px; }
+  .task.done .txt { text-decoration:line-through; opacity:.55; }
+  .tag { display:inline-block; font-size:12px; padding:1px 7px; border-radius:99px; margin-left:4px; vertical-align:1px; }
+  .tag.start { background:#d1e9ff; color:#175cd3; }
+  .tag.end { background:#fef0c7; color:#93370d; }
+  .tag.ms { background:#fee4e2; color:#b42318; }
+  h3 { margin:14px 0 4px; font-size:14px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+  .mut { color:var(--mut); font-size:14px; }
+  label.f { display:flex; flex-direction:column; font-size:14px; color:var(--mut); gap:4px; }
+  select, input[type=time] { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  details summary { cursor:pointer; color:var(--acc); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Гантограм</h1>
+  <p id="src">Ubaci gantogram (.xlsx) da počneš</p>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <label class="btn" for="file">Ubaci gantogram (.xlsx)</label>
+      <input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <button class="sec" id="notifBtn">Uključi obavještenja</button>
+    </div>
+    <p class="mut" id="msg"></p>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button data-tab="week" class="on">Sedmica</button>
+      <button data-tab="ms">Rokovi</button>
+      <button data-tab="cal">Kalendar na telefonu</button>
+    </div>
+
+    <section id="tab-week" class="card">
+      <div class="week-nav">
+        <button class="sec" id="prev">‹</button>
+        <div style="text-align:center"><b id="wkTitle"></b><div class="mut" id="wkSub"></div></div>
+        <button class="sec" id="next">›</button>
+      </div>
+      <div id="wkList"></div>
+    </section>
+
+    <section id="tab-ms" class="card hidden">
+      <div id="msList"></div>
+    </section>
+
+    <section id="tab-cal" class="card hidden">
+      <p style="margin-top:0">Najpouzdaniji način za obavještenja: preuzmi kalendar i otvori ga na telefonu. Kalendar će te <b>svake sedmice</b> obavijestiti koji su ti zadaci, i <b>dan prije</b> svakog roka (◆) — i kada ova stranica nije otvorena.</p>
+      <div class="row" style="gap:14px; margin:12px 0">
+        <label class="f">Dan obavještenja
+          <select id="calDay">
+            <option value="0">ponedjeljak</option><option value="6">nedjelja (veče prije)</option>
+          </select>
+        </label>
+        <label class="f">Vrijeme
+          <input type="time" id="calTime" value="08:00">
+        </label>
+      </div>
+      <button id="icsBtn">Preuzmi kalendar (.ics)</button>
+      <details style="margin-top:14px">
+        <summary>Kako ga dodati na telefon?</summary>
+        <p><b>iPhone:</b> pošalji sebi .ics fajl (mejl / AirDrop / Fajlovi) → dodirni ga → „Dodaj sve“. Obavještenja stižu iz aplikacije Kalendar.</p>
+        <p><b>Android:</b> najlakše preko Google Kalendara na računaru: calendar.google.com → ⚙ Podešavanja → Uvoz i izvoz → Uvezi → izaberi .ics fajl. Savjet: prvo napravi poseban kalendar „Gantogram“ pa uvezi u njega — kad promijeniš gantogram, samo obrišeš taj kalendar i uvezeš novi fajl.</p>
+        <p class="mut">Google Kalendar pri uvozu ponekad ignoriše podsjetnike iz fajla; tada u podešavanjima kalendara „Gantogram“ postavi podrazumijevano obavještenje „u vrijeme događaja“.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script id="core">
+// ======== CORE (bez DOM-a; koristi se i u pregledaču i u Node-u) ========
+const Core = (() => {
+  // ---- čitanje .xlsx (zip + xml) bez spoljnih biblioteka ----
+  async function inflateRaw(bytes) {
+    const ds = new DecompressionStream('deflate-raw');
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  async function unzip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Fajl nije ispravan .xlsx');
+    const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+    const files = {}, dec = new TextDecoder();
+    for (let k = 0; k < n; k++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + xlen + clen;
+      const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      files[name] = { method, data: u8.subarray(start, start + csize) };
+    }
+    return {
+      has: name => name in files,
+      async text(name) {
+        const f = files[name]; if (!f) return null;
+        const raw = f.method === 0 ? f.data : await inflateRaw(f.data);
+        return dec.decode(raw);
+      }
+    };
+  }
+  const unesc = s => s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'")
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&amp;/g,'&');
+  const attr = (tag, a) => { const m = tag.match(new RegExp('\\s' + a + '="([^"]*)"')); return m ? unesc(m[1]) : null; };
+  const textOf = xml => { let s = ''; xml.replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, (_, t) => { s += t; }); return unesc(s); };
+  const colIdx = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+
+  async function readWorkbook(buf) {
+    const z = await unzip(buf);
+    const ssXml = await z.text('xl/sharedStrings.xml');
+    const ss = ssXml ? [...ssXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => textOf(m[1])) : [];
+    const wb = await z.text('xl/workbook.xml');
+    const rels = await z.text('xl/_rels/workbook.xml.rels');
+    const relMap = {};
+    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) relMap[attr(m[0], 'Id')] = attr(m[0], 'Target');
+    const sheets = [];
+    for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
+      let t = relMap[attr(m[0], 'r:id')]; if (!t) continue;
+      t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+      const xml = await z.text(t); if (!xml) continue;
+      const rows = [];
+      for (const r of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+        const row = [];
+        for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+          const tag = '<c' + c[1] + '>', ref = attr(tag, 'r'), type = attr(tag, 't'), body = c[2] || '';
+          let v = null;
+          if (type === 'inlineStr') v = textOf(body);
+          else { const vm = body.match(/<v>([\s\S]*?)<\/v>/); if (vm) v = type === 's' ? ss[+vm[1]] : type === 'n' || !type ? Number(vm[1]) : unesc(vm[1]); }
+          if (v !== null && ref) row[colIdx(ref)] = v;
+        }
+        rows.push(row);
+      }
+      sheets.push({ name: attr(m[0], 'name'), rows });
+    }
+    return sheets;
+  }
+
+  // ---- datumi (lokalni dan, bez vremenskih zona) ----
+  const pad = n => String(n).padStart(2, '0');
+  const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const mk = (y, m, d) => new Date(y, m - 1, d);
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+  const fmt = d => d.getDate() + '.' + (d.getMonth() + 1) + '.';
+  const fmtY = d => fmt(d) + d.getFullYear() + '.';
+  function toDate(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') { const u = new Date(Math.round((v - 25569) * 864e5)); return mk(u.getUTCFullYear(), u.getUTCMonth() + 1, u.getUTCDate()); }
+    let m = String(v).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return mk(+m[1], +m[2], +m[3]);
+    m = String(v).trim().match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/); if (m) return mk(+m[3], +m[2], +m[1]);
+    return null;
+  }
+
+  // ---- izdvajanje aktivnosti iz gantograma ----
+  const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  function extractTasks(sheets) {
+    let best = null;
+    for (const sh of sheets) {
+      for (let r = 0; r < Math.min(sh.rows.length, 30); r++) {
+        const h = (sh.rows[r] || []).map(norm);
+        const iA = h.findIndex(x => x === 'aktivnost' || x === 'zadatak' || x === 'naziv');
+        const iS = h.findIndex(x => x === 'pocetak' || x === 'start' || x === 'od');
+        const iE = h.findIndex(x => x === 'kraj' || x === 'end' || x === 'do' || x === 'rok');
+        if (iA < 0 || iS < 0 || iE < 0) continue;
+        const cols = { id: h.findIndex(x => x === 'id' || x === 'sifra' || x === '#'), a: iA, s: iS, e: iE,
+          k: h.findIndex(x => x === 'kategorija' || x === 'faza') };
+        const tasks = [];
+        for (const row of sh.rows.slice(r + 1)) {
+          if (!row) continue;
+          const s = toDate(row[cols.s]), e = toDate(row[cols.e]) || s;
+          if (!s || !row[cols.a]) continue;
+          tasks.push({ id: cols.id >= 0 && row[cols.id] != null ? String(row[cols.id]) : '', name: String(row[cols.a]).trim(),
+            cat: cols.k >= 0 && row[cols.k] ? String(row[cols.k]) : '', s: key(s), e: key(e < s ? s : e) });
+        }
+        const score = tasks.length + (cols.k >= 0 ? 1000 : 0);
+        if (tasks.length && (!best || score > best.score)) best = { score, sheet: sh.name, tasks };
+        break;
+      }
+    }
+    if (!best) throw new Error('Nisam našao tabelu sa kolonama „Aktivnost“, „Početak“ i „Kraj“.');
+    // izbaci duplikate (isti ID + datumi)
+    const seen = new Set();
+    best.tasks = best.tasks.filter(t => { const k = t.id + '|' + t.name + '|' + t.s; if (seen.has(k)) return false; seen.add(k); return true; });
+    return best;
+  }
+
+  const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return mk(y, m, d); };
+  const LONG_DAYS = 120; // aktivnosti duže od ovoga su „stalne“ (npr. sastanci svake 2 sedmice)
+  const isLeave = t => /odmor|praznic/i.test(t.cat + ' ' + t.name);
+  const isMilestone = t => t.s === t.e;
+  const dur = t => (parseKey(t.e) - parseKey(t.s)) / 864e5;
+
+  // zadaci jedne sedmice (pon–ned)
+  function weekTasks(tasks, mon) {
+    const sun = addDays(mon, 6), a = key(mon), b = key(sun);
+    const act = tasks.filter(t => t.s <= b && t.e >= a);
+    const tag = t => ({ starts: t.s >= a, ends: t.e <= b, ms: isMilestone(t) });
+    const main = [], ongoing = [], leave = [];
+    for (const t of act) {
+      const x = { ...t, ...tag(t) };
+      if (isLeave(t)) leave.push(x);
+      else if (dur(t) > LONG_DAYS && !x.starts && !x.ends) ongoing.push(x);
+      else main.push(x);
+    }
+    const order = x => (x.ms ? 0 : x.ends ? 1 : x.starts ? 2 : 3);
+    main.sort((p, q) => order(p) - order(q) || p.e.localeCompare(q.e));
+    return { mon, sun, main, ongoing, leave };
+  }
+
+  function weekText(w) {
+    const L = [];
+    const line = t => '• ' + (t.id ? t.id + ' – ' : '') + t.name +
+      (t.ms ? '  ◆ ' + fmt(parseKey(t.s)) : t.ends ? '  ⚑ ROK ' + fmt(parseKey(t.e)) : t.starts ? '  ▶ počinje ' + fmt(parseKey(t.s)) : '  (do ' + fmt(parseKey(t.e)) + ')');
+    w.main.forEach(t => L.push(line(t)));
+    if (w.ongoing.length) { L.push(''); L.push('Stalno: ' + w.ongoing.map(t => t.id || t.name).join(', ')); }
+    if (w.leave.length) { L.push(''); L.push('Napomena: ' + w.leave.map(t => t.name).join('; ')); }
+    return L.join('\n');
+  }
+
+  // ---- iCalendar ----
+  function ics(tasks, opts = {}) {
+    const day = opts.day ?? 0;            // 0 = ponedjeljak, 6 = nedjelja prije
+    const [hh, mm] = (opts.time || '08:00').split(':').map(Number);
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const esc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const enc = new TextEncoder();
+    const fold = l => { // max 75 okteta po liniji, ne sijeci UTF-8 znakove
+      const out = []; let cur = '', bytes = 0;
+      for (const ch of l) { const b = enc.encode(ch).length; if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; } cur += ch; bytes += b; }
+      out.push(cur); return out.join('\r\n ');
+    };
+    const dt = (d, h, m) => key(d).replace(/-/g, '') + 'T' + pad(h) + pad(m) + '00';
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gantogram//SR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'X-WR-CALNAME:Gantogram', 'X-WR-TIMEZONE:Europe/Podgorica'];
+    const uidBase = opts.uid || 'gantogram';
+    const real = tasks.filter(t => !isLeave(t));
+    if (!real.length) return null;
+    let first = monday(parseKey(real.reduce((a, t) => t.s < a ? t.s : a, real[0].s)));
+    const last = parseKey(real.reduce((a, t) => t.e > a ? t.e : a, real[0].e));
+    let n = 0;
+    for (let mon = first; mon <= last; mon = addDays(mon, 7)) {
+      const w = weekTasks(tasks, mon); n++;
+      if (!w.main.length && !w.ongoing.length) continue;
+      const when = day === 6 ? addDays(mon, -1) : mon;
+      const hot = w.main.filter(t => t.ends || t.ms).length;
+      const title = 'Sedmica ' + fmt(w.mon) + '–' + fmt(w.sun) + ': ' + w.main.length + ' zad.' + (hot ? ', ' + hot + ' rok' + (hot > 1 ? 'a' : '') : '');
+      L.push('BEGIN:VEVENT', 'UID:' + uidBase + '-w' + key(mon) + '@gantogram', 'DTSTAMP:' + stamp,
+        'DTSTART:' + dt(when, hh, mm), 'DURATION:PT15M',
+        'SUMMARY:' + esc(title), 'DESCRIPTION:' + esc(weekText(w)), 'TRANSP:TRANSPARENT', 'CATEGORIES:Gantogram',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(title), 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT');
+    }
+    // ključni rokovi (◆): cjelodnevni događaj + podsjetnik dan prije u 9h i ujutro tog dana
+    for (const t of real.filter(isMilestone)) {
+      const d = parseKey(t.s);
+      L.push('BEGIN:VEVENT', 'UID:' + uidBase + '-ms-' + esc(t.id || t.name).slice(0, 40).replace(/\s+/g, '_') + '-' + t.s.replace(/-/g, '') + '@gantogram',
+        'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + t.s.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + key(addDays(d, 1)).replace(/-/g, ''),
+        'SUMMARY:' + esc('◆ ' + (t.id ? t.id + ': ' : '') + t.name), 'DESCRIPTION:' + esc((t.cat ? t.cat + '\n' : '') + t.name),
+        'TRANSP:TRANSPARENT', 'CATEGORIES:Gantogram',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Sutra: ' + t.name), 'TRIGGER:-PT15H', 'END:VALARM',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Danas: ' + t.name), 'TRIGGER:PT8H', 'END:VALARM',
+        'END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return L.map(fold).join('\r\n') + '\r\n';
+  }
+
+  return { readWorkbook, extractTasks, weekTasks, weekText, ics, monday, addDays, key, parseKey, fmt, fmtY, isMilestone, isLeave };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+
+<script>
+// ======== UI ========
+(() => {
+  const $ = s => document.querySelector(s);
+  const LS = 'gantogram-podsjetnik-v1';
+  let state = JSON.parse(localStorage.getItem(LS) || 'null') || { tasks: [], src: '', done: {}, lastNotified: '' };
+  const save = () => localStorage.setItem(LS, JSON.stringify(state));
+  let mon = Core.monday(new Date());
+
+  const msg = t => { $('#msg').textContent = t; };
+  const tid = t => t.id + '|' + t.s;
+  const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function taskRow(t) {
+    const tags = (t.ms ? '<span class="tag ms">◆ ' + Core.fmt(Core.parseKey(t.s)) + '</span>' : '') +
+      (!t.ms && t.ends ? '<span class="tag end">rok ' + Core.fmt(Core.parseKey(t.e)) + '</span>' : '') +
+      (!t.ms && t.starts ? '<span class="tag start">počinje</span>' : '');
+    const done = !!state.done[tid(t)];
+    return `<div class="task${done ? ' done' : ''}"><input type="checkbox" data-k="${escH(tid(t))}"${done ? ' checked' : ''}>
+      <div class="txt"><span class="id">${escH(t.id)}</span>${escH(t.name)}${tags}
+      <div class="meta">${escH(t.cat)}${t.cat ? ' · ' : ''}${Core.fmtY(Core.parseKey(t.s))} – ${Core.fmtY(Core.parseKey(t.e))}</div></div></div>`;
+  }
+
+  function renderWeek() {
+    const w = Core.weekTasks(state.tasks, mon);
+    const now = Core.monday(new Date()), diff = Math.round((mon - now) / 6048e5);
+    $('#wkTitle').textContent = diff === 0 ? 'Ova sedmica' : diff === 1 ? 'Sljedeća sedmica' : diff === -1 ? 'Prošla sedmica' : (diff > 0 ? 'Za ' + diff + ' sedm.' : 'Prije ' + -diff + ' sedm.');
+    $('#wkSub').textContent = Core.fmt(w.mon) + ' – ' + Core.fmtY(w.sun);
+    let h = w.main.length ? w.main.map(taskRow).join('') : '<p class="mut">Nema posebnih zadataka ove sedmice.</p>';
+    if (w.ongoing.length) h += '<h3>Stalne aktivnosti</h3>' + w.ongoing.map(taskRow).join('');
+    if (w.leave.length) h += '<h3>Napomena</h3>' + w.leave.map(t => '<p class="mut">' + escH(t.name) + '</p>').join('');
+    $('#wkList').innerHTML = h;
+  }
+
+  function renderMs() {
+    const today = Core.key(new Date());
+    const ms = state.tasks.filter(t => !Core.isLeave(t) && (Core.isMilestone(t) || /\brok\b|predaja|odbrana|slanje/i.test(t.name)) && t.e >= today)
+      .sort((a, b) => a.e.localeCompare(b.e)).map(t => ({ ...t, ms: Core.isMilestone(t), ends: true }));
+    $('#msList').innerHTML = ms.length ? ms.map(taskRow).join('') : '<p class="mut">Nema predstojećih rokova.</p>';
+  }
+
+  function render() {
+    $('#src').textContent = state.src ? state.src + ' · ' + state.tasks.length + ' aktivnosti' : 'Ubaci gantogram (.xlsx) da počneš';
+    $('#app').classList.toggle('hidden', !state.tasks.length);
+    if (!state.tasks.length) return;
+    renderWeek(); renderMs();
+  }
+
+  function weeklyNotify() {
+    if (!state.tasks.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const k = Core.key(Core.monday(new Date()));
+    if (state.lastNotified === k) return;
+    const w = Core.weekTasks(state.tasks, Core.monday(new Date()));
+    new Notification('Ove sedmice: ' + w.main.length + ' zadataka', { body: w.main.slice(0, 6).map(t => (t.id ? t.id + ' – ' : '') + t.name).join('\n'), tag: 'gantogram-' + k });
+    state.lastNotified = k; save();
+  }
+
+  $('#file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    msg('Čitam ' + f.name + '…');
+    try {
+      const res = Core.extractTasks(await Core.readWorkbook(await f.arrayBuffer()));
+      state.tasks = res.tasks; state.src = f.name.replace(/\.xlsx$/i, ''); state.lastNotified = ''; save();
+      mon = Core.monday(new Date());
+      msg('Učitano ' + res.tasks.length + ' aktivnosti iz lista „' + res.sheet + '“. Sada otvori „Kalendar na telefonu“ i preuzmi novi kalendar.');
+      render(); weeklyNotify();
+    } catch (err) { msg('Greška: ' + err.message); }
+    e.target.value = '';
+  });
+
+  $('#wkList').addEventListener('change', onCheck); $('#msList').addEventListener('change', onCheck);
+  function onCheck(e) { const k = e.target.dataset.k; if (!k) return; if (e.target.checked) state.done[k] = 1; else delete state.done[k]; save(); render(); }
+
+  $('#prev').onclick = () => { mon = Core.addDays(mon, -7); renderWeek(); };
+  $('#next').onclick = () => { mon = Core.addDays(mon, 7); renderWeek(); };
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['week', 'ms', 'cal'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  });
+
+  $('#notifBtn').onclick = async () => {
+    if (!('Notification' in window)) { msg('Ovaj pregledač ne podržava obavještenja — koristi kalendar (.ics).'); return; }
+    const p = await Notification.requestPermission();
+    msg(p === 'granted' ? 'Obavještenja uključena: dobićeš pregled sedmice kad otvoriš stranicu. Za obavještenja i kad je stranica zatvorena, dodaj kalendar (.ics).' : 'Obavještenja nisu dozvoljena.');
+    if (p === 'granted') { state.lastNotified = ''; weeklyNotify(); }
+  };
+
+  $('#icsBtn').onclick = () => {
+    const text = Core.ics(state.tasks, { day: +$('#calDay').value, time: $('#calTime').value, uid: (state.src || 'gantogram').replace(/\W+/g, '-') });
+    if (!text) { msg('Nema aktivnosti za kalendar.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+    a.download = (state.src || 'gantogram') + ' - podsjetnik.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  render(); weeklyNotify();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
