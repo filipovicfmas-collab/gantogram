@@ -1,0 +1,10 @@
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/
+android/release.p12
+android/local.properties
+android/ci/node_modules/
+android/ci/package*.json
+shots/
+out/
